@@ -3,12 +3,8 @@ import { verifyAdmin } from "../lib/auth";
 
 export const prerender = false;
 
-const isAuthed = verifyAdmin(Astro.request);
-if (!isAuthed) {
-  return new Response("Acceso no autorizado", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Panel Admin"' },
-  });
+if (!(await verifyAdmin(Astro.request))) {
+  return Astro.redirect("/admin/login");
 }
 ---
 
@@ -66,6 +62,9 @@ if (!isAuthed) {
         <button id="btn-export" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs text-white/60 border border-white/10 hover:bg-white/8 hover:text-white transition-all">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>Exportar CSV
         </button>
+        <button id="btn-logout" class="mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs text-white/40 hover:bg-white/8 hover:text-white transition-all">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>Cerrar sesión
+        </button>
       </div>
     </aside>
 
@@ -100,6 +99,21 @@ if (!isAuthed) {
 
         <!-- VIEW: Dashboard -->
         <section id="v-dashboard" class="view space-y-5">
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col md:flex-row md:items-center gap-4">
+            <div class="flex items-start gap-3 flex-1">
+              <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="calendar-clock" class="w-4 h-4"></i></div>
+              <div>
+                <h3 class="text-sm font-semibold">Fecha límite para responder</h3>
+                <p id="deadline-status" class="text-xs text-gray-500 mt-0.5">Sin fecha límite.</p>
+                <p class="text-[11px] text-gray-400 mt-1">Pasada esta fecha (al final del día, hora de Honduras), las invitaciones sin respuesta quedan vencidas. Cambia o quita la fecha para reactivarlas. Cada invitación puede tener su propia fecha desde «Editar».</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <input id="deadline-input" type="date" class="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400 transition" />
+              <button id="deadline-save" class="px-3.5 py-2 bg-brand-700 hover:bg-brand-600 text-white text-xs font-medium rounded-lg shadow-sm transition">Guardar</button>
+              <button id="deadline-clear" class="px-3 py-2 text-xs border border-gray-200 rounded-lg hover:bg-gray-50 text-gray-500 transition">Quitar</button>
+            </div>
+          </div>
           <div id="stats-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4"></div>
           <div class="grid lg:grid-cols-5 gap-4">
             <div class="lg:col-span-3 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -139,6 +153,7 @@ if (!isAuthed) {
                   <button data-filter="confirmed" class="ftab px-2.5 py-1 rounded-md font-medium transition text-gray-400 hover:text-gray-600">Sí</button>
                   <button data-filter="pending" class="ftab px-2.5 py-1 rounded-md font-medium transition text-gray-400 hover:text-gray-600">Pend.</button>
                   <button data-filter="declined" class="ftab px-2.5 py-1 rounded-md font-medium transition text-gray-400 hover:text-gray-600">No</button>
+                  <button data-filter="expired" class="ftab px-2.5 py-1 rounded-md font-medium transition text-gray-400 hover:text-gray-600">Venc.</button>
                 </div>
                 <div class="flex bg-gray-100 rounded-lg p-0.5 text-xs">
                   <button data-cat="all" class="ctab px-2.5 py-1 rounded-md font-medium transition text-gray-500 bg-white shadow-sm">Todos</button>
@@ -150,13 +165,14 @@ if (!isAuthed) {
             </div>
             <!-- Table -->
             <div class="overflow-x-auto">
-              <table class="w-full text-left min-w-[700px]">
+              <table class="w-full text-left min-w-[800px]">
                 <thead>
                   <tr class="bg-gray-50/80">
                     <th class="px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">Invitado</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide text-center">Pases</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide text-center">Estado</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide text-center">Asisten</th>
+                    <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide text-center">Límite</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">Mensaje</th>
                     <th class="px-4 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide text-center">Activo</th>
                     <th class="px-4 py-3"></th>
@@ -244,6 +260,14 @@ if (!isAuthed) {
             </label>
           </div>
         </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1.5">Fecha límite propia <span class="text-gray-300">(opcional)</span></label>
+          <div class="flex items-center gap-2">
+            <input type="date" id="f-deadline" class="flex-1 px-3.5 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400 transition" />
+            <button type="button" id="f-deadline-clear" class="px-3 py-2.5 text-xs border border-gray-200 rounded-lg hover:bg-gray-50 text-gray-500 transition">Quitar</button>
+          </div>
+          <p id="f-deadline-hint" class="text-[11px] text-gray-400 mt-1.5">Vacío = usa la fecha general.</p>
+        </div>
         <div class="flex gap-3 pt-2">
           <button type="button" id="modal-cancel" class="flex-1 py-2.5 text-sm font-medium border border-gray-200 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
           <button type="submit" class="flex-1 py-2.5 text-sm font-medium bg-brand-700 hover:bg-brand-600 text-white rounded-lg shadow-sm transition">Guardar</button>
@@ -267,7 +291,7 @@ if (!isAuthed) {
   </style>
 
   <script is:inline>
-    let guests = [], filter = "all", catFilter = "all", pw = "";
+    let guests = [], settings = { fechaLimite: null }, filter = "all", catFilter = "all";
     const $ = s => document.querySelector(s);
     const $$ = s => document.querySelectorAll(s);
 
@@ -275,9 +299,12 @@ if (!isAuthed) {
     function displayName(g) { return g.personas.join(" & "); }
     function pases(g) { return g.personas.length; }
 
+    // === FECHA LÍMITE (vence al final del día, hora de Honduras UTC-6) ===
+    function deadlineOf(g) { return g.fechaLimite || settings.fechaLimite || null; }
+    function isExpired(g) { const d = deadlineOf(g); return !g.confirmado && !!d && Date.now() > new Date(d + "T23:59:59.999-06:00").getTime(); }
+    function fmtDate(d) { return new Date(d + "T12:00:00Z").toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
+
     function init() {
-      pw = sessionStorage.getItem("apw") || "";
-      if (!pw) { pw = prompt("Contraseña admin:") || ""; if (pw) sessionStorage.setItem("apw", pw); }
       bind();
       load();
       const sv = sessionStorage.getItem("admin_view");
@@ -292,6 +319,10 @@ if (!isAuthed) {
       $("#btn-refresh").addEventListener("click", () => { load(); notify("Actualizado","info"); });
       $("#btn-export").addEventListener("click", csv);
       $("#btn-copy-all").addEventListener("click", copyAll);
+      $("#btn-logout").addEventListener("click", logout);
+      $("#deadline-save").addEventListener("click", () => saveDeadline($("#deadline-input").value || null));
+      $("#deadline-clear").addEventListener("click", () => saveDeadline(null));
+      $("#f-deadline-clear").addEventListener("click", () => { $("#f-deadline").value = ""; });
       $("#modal-x").addEventListener("click", closeM);
       $("#modal-cancel").addEventListener("click", closeM);
       $("#modal").querySelector(".absolute").addEventListener("click", closeM);
@@ -310,6 +341,7 @@ if (!isAuthed) {
       const { act, slug: s, name: n, active: a } = b.dataset;
       if (act === "copy") copy(s, b);
       else if (act === "edit") editModal(s);
+      else if (act === "reactivate") editModal(s, true);
       else if (act === "reset") reset(s);
       else if (act === "toggle") toggle(s, a === "true");
       else if (act === "delete") del(s, n);
@@ -318,17 +350,43 @@ if (!isAuthed) {
     function closeSb() { $("#sidebar").classList.add("-translate-x-full"); $("#overlay").classList.add("hidden"); }
     function nav(v) { sessionStorage.setItem("admin_view", v); $$(".view").forEach(x => x.classList.add("hidden")); $(`#v-${v}`).classList.remove("hidden"); $$(".nav-btn").forEach(x => x.classList.remove("active")); document.querySelector(`[data-view="${v}"]`).classList.add("active"); $("#page-title").textContent = {dashboard:"Dashboard",guests:"Invitados",links:"Links"}[v]; closeSb(); lucide.createIcons(); }
 
-    async function api(m, body) { const o = { method: m, headers: { "Content-Type":"application/json", "Authorization":"Basic "+btoa("admin:"+pw) } }; if(body) o.body = JSON.stringify(body); return fetch("/api/admin/guests", o); }
+    async function api(m, body, path = "/api/admin/guests") {
+      const o = { method: m, headers: { "Content-Type":"application/json" }, credentials: "same-origin" };
+      if (body) o.body = JSON.stringify(body);
+      const r = await fetch(path, o);
+      if (r.status === 401) { location.href = "/admin/login"; throw new Error("No autorizado"); }
+      return r;
+    }
 
     async function load() {
-      const r = await api("GET");
-      if (r.status === 401) { sessionStorage.removeItem("apw"); pw = prompt("Contraseña incorrecta:") || ""; if(pw) { sessionStorage.setItem("apw",pw); return load(); } return; }
-      guests = await r.json();
+      const [rg, rs] = await Promise.all([api("GET"), api("GET", null, "/api/admin/settings")]);
+      guests = await rg.json();
+      settings = await rs.json();
       render();
     }
 
+    async function logout() { await fetch("/api/admin/login", { method: "DELETE" }); location.href = "/admin/login"; }
+
+    async function saveDeadline(fecha) {
+      const r = await api("PUT", { fechaLimite: fecha }, "/api/admin/settings");
+      if (!r.ok) { const d = await r.json(); notify(d.error || "Error al guardar", "error"); return; }
+      settings = await r.json();
+      notify(fecha ? `Fecha límite: ${fmtDate(fecha)}` : "Fecha límite eliminada", "success");
+      render();
+    }
+
+    function renderDeadline() {
+      const d = settings.fechaLimite;
+      $("#deadline-input").value = d || "";
+      const ex = guests.filter(isExpired).length;
+      const expiredGeneral = d && Date.now() > new Date(d + "T23:59:59.999-06:00").getTime();
+      $("#deadline-status").innerHTML = d
+        ? `Responder hasta el <strong>${fmtDate(d)}</strong>${expiredGeneral ? ' <span class="text-red-500">(ya pasó)</span>' : ''} · ${ex} invitación${ex===1?'':'es'} vencida${ex===1?'':'s'}`
+        : `Sin fecha límite general.${ex ? ` ${ex} vencida${ex===1?'':'s'} por fecha propia.` : ''}`;
+    }
+
     function render() {
-      renderStats(); renderRecent(); renderSummary(); renderGuests(); renderLinks();
+      renderDeadline(); renderStats(); renderRecent(); renderSummary(); renderGuests(); renderLinks();
       const pp = guests.filter(g=>g.confirmado&&g.cantidadConfirmada>0).reduce((s,g)=>s+(g.cantidadConfirmada||0),0);
       const mx = guests.reduce((s,g)=>s+pases(g),0);
       $("#page-sub").textContent = `${pp}/${mx} personas · ${guests.length} invitaciones`;
@@ -339,7 +397,8 @@ if (!isAuthed) {
       const t = guests.length;
       const c = guests.filter(g=>g.confirmado&&g.cantidadConfirmada>0);
       const d = guests.filter(g=>g.confirmado&&g.cantidadConfirmada===0);
-      const pn = guests.filter(g=>!g.confirmado&&g.activo);
+      const pn = guests.filter(g=>!g.confirmado&&g.activo&&!isExpired(g));
+      const ex = guests.filter(g=>g.activo&&isExpired(g));
       const pp = c.reduce((s,g)=>s+(g.cantidadConfirmada||0),0);
       const mx = guests.reduce((s,g)=>s+pases(g),0);
       const lc = guests.filter(g=>(g.categoria||"ambos")==="luis").reduce((s,g)=>s+pases(g),0);
@@ -348,7 +407,7 @@ if (!isAuthed) {
         card("users","Total personas",mx,`🤵 ${lc} · 👰 ${cc}`,"brand"),
         card("check-circle","Asisten",pp,`${c.length} invitaciones`,"emerald"),
         card("x-circle","No asisten",d.reduce((s,g)=>s+pases(g),0),`${d.length} invitaciones`,"red"),
-        card("clock","Pendientes",pn.reduce((s,g)=>s+pases(g),0),`${pn.length} invitaciones`,"amber"),
+        card("clock","Pendientes",pn.reduce((s,g)=>s+pases(g),0),`${pn.length} invitaciones${ex.length?` · ${ex.length} vencidas`:''}`,"amber"),
       ].join("");
     }
 
@@ -381,7 +440,8 @@ if (!isAuthed) {
       const mx = guests.reduce((s,g)=>s+pases(g),0);
       const ac = guests.filter(g=>g.activo).length;
       const parejas = guests.filter(g=>g.personas.length===2).length;
-      const rows = [["Personas confirmadas",pp],["Capacidad máxima",mx],["Invitaciones activas",ac],["Invitaciones de pareja",parejas],["Ocupación",`${mx?Math.round(pp/mx*100):0}%`]];
+      const vencidas = guests.filter(isExpired).length;
+      const rows = [["Personas confirmadas",pp],["Capacidad máxima",mx],["Invitaciones activas",ac],["Invitaciones vencidas",vencidas],["Invitaciones de pareja",parejas],["Ocupación",`${mx?Math.round(pp/mx*100):0}%`]];
       $("#summary-list").innerHTML = rows.map(([l,v])=>`<div class="flex items-center justify-between px-5 py-3"><span class="text-sm text-gray-500">${l}</span><span class="text-sm font-semibold">${v}</span></div>`).join("");
     }
 
@@ -389,7 +449,8 @@ if (!isAuthed) {
       const q = ($("#search-input")?.value||"").toLowerCase();
       let list = guests.filter(g => g.personas.some(p => p.toLowerCase().includes(q)) || g.slug.includes(q));
       if(filter==="confirmed") list=list.filter(g=>g.confirmado&&g.cantidadConfirmada>0);
-      else if(filter==="pending") list=list.filter(g=>!g.confirmado);
+      else if(filter==="pending") list=list.filter(g=>!g.confirmado&&!isExpired(g));
+      else if(filter==="expired") list=list.filter(isExpired);
       else if(filter==="declined") list=list.filter(g=>g.confirmado&&g.cantidadConfirmada===0);
       if(catFilter!=="all") list=list.filter(g=>(g.categoria||"ambos")===catFilter);
 
@@ -412,9 +473,10 @@ if (!isAuthed) {
             </td>
             <td class="px-4 py-3 text-center text-sm">${pases(g)}</td>
             <td class="px-4 py-3 text-center">
-              ${g.confirmado?(g.cantidadConfirmada>0?'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">✓ Confirmado</span>':'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700">✗ No asiste</span>'):'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">● Pendiente</span>'}
+              ${g.confirmado?(g.cantidadConfirmada>0?'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">✓ Confirmado</span>':'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700">✗ No asiste</span>'):(isExpired(g)?'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600">⌛ Vencida</span>':'<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">● Pendiente</span>')}
             </td>
             <td class="px-4 py-3 text-center text-sm font-semibold">${g.cantidadConfirmada??'—'}</td>
+            <td class="px-4 py-3 text-center text-xs whitespace-nowrap ${isExpired(g)?'text-red-500':'text-gray-500'}">${deadlineOf(g)?fmtDate(deadlineOf(g)):'—'}${g.fechaLimite?' <span class="text-[10px] text-brand-500" title="Fecha propia de esta invitación">●</span>':''}</td>
             <td class="px-4 py-3"><p class="text-xs text-gray-400 italic truncate max-w-[120px]">${g.mensaje||'—'}</p></td>
             <td class="px-4 py-3 text-center">
               <button data-act="toggle" data-slug="${g.slug}" data-active="${g.activo}" class="w-9 h-5 rounded-full relative transition-colors ${g.activo?'bg-emerald-400':'bg-gray-300'}">
@@ -424,6 +486,7 @@ if (!isAuthed) {
             <td class="px-4 py-3">
               <div class="flex items-center gap-0.5">
                 <button data-act="copy" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Copiar"><i data-lucide="link" class="w-3.5 h-3.5"></i></button>
+                ${isExpired(g)?`<button data-act="reactivate" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-amber-50 text-amber-500 hover:text-amber-600 transition" title="Reactivar (nueva fecha)"><i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i></button>`:''}
                 ${g.confirmado?`<button data-act="reset" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Resetear"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>`:''}
                 <button data-act="edit" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                 <button data-act="delete" data-slug="${g.slug}" data-name="${displayName(g)}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-red-50 text-gray-400 hover:text-red-500 transition" title="Eliminar"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
@@ -444,7 +507,8 @@ if (!isAuthed) {
             <p class="text-sm font-medium truncate">${displayName(g)}</p>
             <p class="text-[11px] text-gray-400 font-mono truncate">${location.origin}/invitacion/${g.slug}</p>
           </div>
-          ${g.confirmado?(g.cantidadConfirmada>0?'<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-red-400 shrink-0"></span>'):'<span class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>'}
+          ${isExpired(g)?'<span class="text-[10px] text-gray-400 shrink-0">⌛ Vencida</span>':''}
+          ${g.confirmado?(g.cantidadConfirmada>0?'<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-red-400 shrink-0"></span>'):(isExpired(g)?'<span class="w-2 h-2 rounded-full bg-gray-300 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>')}
           <button data-act="copy" data-slug="${g.slug}" class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-brand-700 hover:bg-brand-600 text-white rounded-lg transition">
             <i data-lucide="copy" class="w-3 h-3"></i>Copiar
           </button>
@@ -457,8 +521,9 @@ if (!isAuthed) {
     function copy(s, btn) { navigator.clipboard.writeText(`${location.origin}/invitacion/${s}`).then(()=>{ notify("Link copiado","success"); if(btn&&btn.textContent.includes("Copiar")){ btn.innerHTML='<i data-lucide="check" class="w-3 h-3"></i>OK'; btn.classList.replace("bg-brand-700","bg-emerald-500"); setTimeout(()=>{ btn.innerHTML='<i data-lucide="copy" class="w-3 h-3"></i>Copiar'; btn.classList.replace("bg-emerald-500","bg-brand-700"); lucide.createIcons(); },1500); lucide.createIcons(); } }); }
     function copyAll() { const t = guests.filter(g=>g.activo).map(g=>`${displayName(g)}: ${location.origin}/invitacion/${g.slug}`).join("\n"); navigator.clipboard.writeText(t).then(()=>notify(`${guests.filter(g=>g.activo).length} links copiados`,"success")); }
 
-    function addModal() { $("#modal-title").textContent="Nueva invitación"; $("#f-edit").value=""; $("#f-p1").value=""; $("#f-p2").value=""; $("#f-slug").value=""; $$('input[name="categoria"]').forEach(r=>r.checked=r.value==="ambos"); $("#modal").classList.add("open"); setTimeout(()=>$("#f-p1").focus(),200); lucide.createIcons(); }
-    function editModal(s) { const g=guests.find(x=>x.slug===s); if(!g)return; $("#modal-title").textContent="Editar invitación"; $("#f-edit").value=s; $("#f-p1").value=g.personas[0]||""; $("#f-p2").value=g.personas[1]||""; $("#f-slug").value=g.slug; $$('input[name="categoria"]').forEach(r=>r.checked=r.value===(g.categoria||"ambos")); $("#modal").classList.add("open"); lucide.createIcons(); }
+    function addModal() { $("#modal-title").textContent="Nueva invitación"; $("#f-edit").value=""; $("#f-p1").value=""; $("#f-p2").value=""; $("#f-slug").value=""; $("#f-deadline").value=""; deadlineHint(); $$('input[name="categoria"]').forEach(r=>r.checked=r.value==="ambos"); $("#modal").classList.add("open"); setTimeout(()=>$("#f-p1").focus(),200); lucide.createIcons(); }
+    function deadlineHint() { $("#f-deadline-hint").textContent = settings.fechaLimite ? `Vacío = usa la fecha general (${fmtDate(settings.fechaLimite)}). Pon una fecha posterior para reactivar solo esta invitación.` : "Vacío = sin fecha límite (no hay fecha general)."; }
+    function editModal(s, focusDeadline) { const g=guests.find(x=>x.slug===s); if(!g)return; $("#modal-title").textContent=focusDeadline?"Reactivar invitación":"Editar invitación"; $("#f-edit").value=s; $("#f-p1").value=g.personas[0]||""; $("#f-p2").value=g.personas[1]||""; $("#f-slug").value=g.slug; $("#f-deadline").value=g.fechaLimite||""; deadlineHint(); $$('input[name="categoria"]').forEach(r=>r.checked=r.value===(g.categoria||"ambos")); $("#modal").classList.add("open"); lucide.createIcons(); if(focusDeadline) setTimeout(()=>{ const i=$("#f-deadline"); i.focus(); i.showPicker?.(); },200); }
     function closeM() { $("#modal").classList.remove("open"); }
 
     async function submit(e) {
@@ -468,14 +533,16 @@ if (!isAuthed) {
       const p2 = $("#f-p2").value.trim();
       const sl = $("#f-slug").value.trim();
       const cat = document.querySelector('input[name="categoria"]:checked')?.value || "ambos";
+      const fechaLimite = $("#f-deadline").value || null;
       const personas = [p1];
       if (p2) personas.push(p2);
 
       if (ed) {
-        await api("PUT", { slug: ed, newSlug: sl !== ed ? sl : undefined, updates: { personas, categoria: cat } });
+        const r = await api("PUT", { slug: ed, newSlug: sl !== ed ? sl : undefined, updates: { personas, categoria: cat, fechaLimite } });
+        if (!r.ok) { const d = await r.json(); notify(d.error, "error"); return; }
         notify("Invitación actualizada", "success");
       } else {
-        const r = await api("POST", { personas, slug: sl, categoria: cat });
+        const r = await api("POST", { personas, slug: sl, categoria: cat, fechaLimite });
         if (!r.ok) { const d = await r.json(); notify(d.error, "error"); return; }
         notify("Invitación creada", "success");
       }
@@ -487,9 +554,9 @@ if (!isAuthed) {
     async function del(s, n) { if(!confirm(`¿Eliminar "${n}"?`))return; await api("DELETE",{slug:s}); notify("Eliminada","success"); await load(); }
 
     function csv() {
-      const h=["Personas","Categoría","Slug","Pases","Estado","Asisten","Mensaje","Fecha","Activo"];
-      const rows=guests.map(g=>[displayName(g),g.categoria||"ambos",g.slug,pases(g),g.confirmado?(g.cantidadConfirmada>0?"Sí":"No"):"Pendiente",g.cantidadConfirmada??"",g.mensaje||"",g.fechaConfirmacion||"",g.activo?"Sí":"No"]);
-      const c=[h,...rows].map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
+      const h=["Personas","Categoría","Slug","Pases","Estado","Asisten","Mensaje","Fecha","Fecha límite","Activo"];
+      const rows=guests.map(g=>[displayName(g),g.categoria||"ambos",g.slug,pases(g),g.confirmado?(g.cantidadConfirmada>0?"Sí":"No"):(isExpired(g)?"Vencida":"Pendiente"),g.cantidadConfirmada??"",g.mensaje||"",g.fechaConfirmacion||"",deadlineOf(g)||"",g.activo?"Sí":"No"]);
+      const c=[h,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
       const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+c],{type:"text/csv"})); a.download=`invitados-${new Date().toISOString().slice(0,10)}.csv`; a.click(); notify("CSV descargado","success");
     }
 

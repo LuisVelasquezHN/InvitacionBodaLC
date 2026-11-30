@@ -1,5 +1,6 @@
 // Cliente Redis via REST API directo (sin SDK, sin dependencias)
 // Upstash REST API: https://docs.upstash.com/redis/features/restapi
+import { isExpired, type RsvpSettings } from "./deadline";
 
 export interface InvitationData {
   id: number;
@@ -11,7 +12,12 @@ export interface InvitationData {
   mensaje: string;
   fechaConfirmacion: string | null;
   activo: boolean;
+  /** Fecha límite propia (YYYY-MM-DD). Si es null se usa la fecha general. */
+  fechaLimite?: string | null;
 }
+
+const EXPIRED_ERROR =
+  "El plazo para responder esta invitación ha finalizado. Si tienes alguna duda, comunícate con los novios.";
 
 function getConfig() {
   const url = process.env.UPSTASH_REDIS_REST_URL || import.meta.env.UPSTASH_REDIS_REST_URL;
@@ -33,6 +39,24 @@ async function redis(command: string[]): Promise<any> {
   const data = await res.json();
   if (data.error) throw new Error(data.error);
   return data.result;
+}
+
+export async function getSettings(): Promise<RsvpSettings> {
+  const raw = await redis(["GET", "settings:rsvp"]);
+  const parsed = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : {};
+  return { fechaLimite: parsed.fechaLimite ?? null };
+}
+
+export async function saveSettings(settings: RsvpSettings): Promise<void> {
+  await redis(["SET", "settings:rsvp", JSON.stringify(settings)]);
+}
+
+/** Escribe y lee una clave para mantener activa la base de datos de Upstash. */
+export async function keepAlive(): Promise<{ guests: number; at: string }> {
+  const at = new Date().toISOString();
+  await redis(["SET", "keepalive:last", at]);
+  const guests = await redis(["SCARD", "guests:index"]);
+  return { guests: Number(guests) || 0, at };
 }
 
 export async function getGuest(slug: string): Promise<InvitationData | null> {
@@ -74,6 +98,7 @@ export async function confirmGuest(
   if (!guest) return { success: false, error: "Invitación no encontrada." };
   if (!guest.activo) return { success: false, error: "Esta invitación ya no está activa." };
   if (guest.confirmado) return { success: false, error: "Ya has confirmado tu asistencia previamente." };
+  if (isExpired(guest, await getSettings())) return { success: false, error: EXPIRED_ERROR };
   if (cantidad > guest.personas.length || cantidad < 1) {
     return { success: false, error: `Solo puedes confirmar entre 1 y ${guest.personas.length} personas.` };
   }
@@ -97,6 +122,7 @@ export async function declineGuest(
   if (!guest) return { success: false, error: "Invitación no encontrada." };
   if (!guest.activo) return { success: false, error: "Esta invitación ya no está activa." };
   if (guest.confirmado) return { success: false, error: "Ya has confirmado tu asistencia previamente." };
+  if (isExpired(guest, await getSettings())) return { success: false, error: EXPIRED_ERROR };
 
   const updated: InvitationData = {
     ...guest,
@@ -111,7 +137,7 @@ export async function declineGuest(
 
 export async function updateGuest(
   slug: string,
-  updates: Partial<Pick<InvitationData, "personas" | "categoria" | "activo" | "confirmado" | "cantidadConfirmada" | "mensaje">>
+  updates: Partial<Pick<InvitationData, "personas" | "categoria" | "activo" | "confirmado" | "cantidadConfirmada" | "mensaje" | "fechaLimite">>
 ): Promise<{ success: boolean; error?: string }> {
   const guest = await getGuest(slug);
   if (!guest) return { success: false, error: "Invitado no encontrado." };

@@ -1,6 +1,8 @@
 ---
 import Layout from "../../layouts/Layout.astro";
-import { getGuest } from "../../lib/db";
+import { getGuest, getSettings } from "../../lib/db";
+import { effectiveDeadline, isExpired, formatDeadline } from "../../lib/deadline";
+import AddToCalendar from "../../components/AddToCalendar.astro";
 import Countdown from "../../components/Countdown.astro";
 import DressCode from "../../components/DressCode.astro";
 import Gallery from "../../components/Gallery.astro";
@@ -19,7 +21,40 @@ const guest = await getGuest(slug);
 if (!guest || !guest.activo) {
   return Astro.redirect("/");
 }
+
+const settings = await getSettings();
+const fechaLimite = effectiveDeadline(guest, settings);
+const vencida = isExpired(guest, settings);
+
+// El estado depende de la fecha y de la BD: nunca cachear esta página.
+Astro.response.headers.set("Cache-Control", "no-store");
 ---
+
+{vencida ? (
+<Layout title="Invitación vencida — Cesia & Luis">
+  <main class="min-h-screen flex items-center justify-center px-6 py-16 bg-wedding-cream">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-wedding-sage/30 p-8 md:p-10 text-center">
+      <div class="w-16 h-16 mx-auto mb-6 bg-wedding-cream rounded-full flex items-center justify-center border border-wedding-gold/30">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-wedding-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <p class="font-serif-elegant text-xl text-wedding-dark-green tracking-widest mb-2">C <span class="text-wedding-sage">&amp;</span> L</p>
+      <h1 class="script-font text-4xl md:text-5xl text-wedding-dark-green mb-4">El tiempo para responder terminó</h1>
+      <p class="text-gray-600 leading-relaxed mb-2">
+        Hola <strong>{guest.personas.join(" & ")}</strong>, el plazo para confirmar esta invitación
+        {fechaLimite && <> finalizó el <strong>{formatDeadline(fechaLimite)}</strong></>}
+        y ya no es válida.
+      </p>
+      <p class="text-gray-500 text-sm leading-relaxed mt-4">
+        Si tienes alguna duda o crees que se trata de un error, por favor comunícate directamente con los novios.
+      </p>
+      <div class="w-16 h-px bg-wedding-gold/50 mx-auto my-6"></div>
+      <p class="text-xs text-gray-400">Con amor, Cesia &amp; Luis 💍</p>
+    </div>
+  </main>
+</Layout>
+) : (
 
 <Layout title={`Invitación de Boda — ${guest.personas.join(" & ")}`}>
   <!-- Splash / Cover Screen — Sobre de invitación -->
@@ -190,6 +225,8 @@ if (!guest || !guest.activo) {
     </section>
 
     <Countdown />
+
+    <AddToCalendar />
 
     <!-- Imagen separador -->
     <div class="py-8 relative overflow-hidden" data-animate="fade-in">
@@ -378,7 +415,9 @@ if (!guest || !guest.activo) {
               Confirma tu asistencia
             </h2>
             <p class="text-center text-gray-600 mb-8">
-              Por favor, confirma antes del <strong>20 de Enero de 2027</strong>.
+              {fechaLimite
+                ? <>Por favor, confirma a más tardar el <strong>{formatDeadline(fechaLimite)}</strong>.</>
+                : <>Por favor, confírmanos tu asistencia lo antes posible.</>}
             </p>
 
             <form id="rsvp-form" class="space-y-6">
@@ -501,6 +540,7 @@ if (!guest || !guest.activo) {
     <div id="lightbox-counter" class="lightbox-counter"></div>
   </div>
 </Layout>
+)}
 
 <script>
   function initRSVP() {

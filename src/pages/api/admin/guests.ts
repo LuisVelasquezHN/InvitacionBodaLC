@@ -1,11 +1,21 @@
 import type { APIRoute } from "astro";
 import { getAllGuests, updateGuest, createGuest, deleteGuest, renameGuestSlug } from "../../../lib/db";
 import { verifyAdmin, unauthorizedResponse } from "../../../lib/auth";
+import { isValidDate } from "../../../lib/deadline";
+
+/** Acepta solo los campos editables y normaliza la fecha límite. */
+function sanitizeUpdates(updates: Record<string, unknown>) {
+  const allowed = ["personas", "categoria", "activo", "confirmado", "cantidadConfirmada", "mensaje", "fechaLimite"];
+  const clean: Record<string, unknown> = {};
+  for (const k of allowed) if (k in updates) clean[k] = updates[k];
+  if ("fechaLimite" in clean) clean.fechaLimite = isValidDate(clean.fechaLimite) ? clean.fechaLimite : null;
+  return clean;
+}
 
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-  if (!verifyAdmin(request)) return unauthorizedResponse();
+  if (!(await verifyAdmin(request))) return unauthorizedResponse();
 
   const guests = await getAllGuests();
   const sorted = guests.sort((a, b) => a.id - b.id);
@@ -17,11 +27,11 @@ export const GET: APIRoute = async ({ request }) => {
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  if (!verifyAdmin(request)) return unauthorizedResponse();
+  if (!(await verifyAdmin(request))) return unauthorizedResponse();
 
   try {
     const body = await request.json();
-    const { personas, slug, categoria } = body;
+    const { personas, slug, categoria, fechaLimite } = body;
 
     if (!personas || !Array.isArray(personas) || personas.length === 0 || !slug) {
       return new Response(
@@ -46,6 +56,7 @@ export const POST: APIRoute = async ({ request }) => {
       mensaje: "",
       fechaConfirmacion: null,
       activo: true,
+      fechaLimite: isValidDate(fechaLimite) ? fechaLimite : null,
     });
 
     if (!result.success) {
@@ -68,11 +79,12 @@ export const POST: APIRoute = async ({ request }) => {
 };
 
 export const PUT: APIRoute = async ({ request }) => {
-  if (!verifyAdmin(request)) return unauthorizedResponse();
+  if (!(await verifyAdmin(request))) return unauthorizedResponse();
 
   try {
     const body = await request.json();
-    const { slug, newSlug, updates } = body;
+    const { slug, newSlug } = body;
+    const updates = body.updates && typeof body.updates === "object" ? sanitizeUpdates(body.updates) : null;
 
     if (!slug || !updates) {
       return new Response(
@@ -121,7 +133,7 @@ export const PUT: APIRoute = async ({ request }) => {
 };
 
 export const DELETE: APIRoute = async ({ request }) => {
-  if (!verifyAdmin(request)) return unauthorizedResponse();
+  if (!(await verifyAdmin(request))) return unauthorizedResponse();
 
   try {
     const body = await request.json();

@@ -1,11 +1,8 @@
 ---
-const palette = [
-  { name: "Sage", hex: "#8F9E8B" },
-  { name: "Beige", hex: "#E5D3B3" },
-  { name: "Nude", hex: "#F2E2CE" },
-  { name: "Dusty Rose", hex: "#D4A373" },
-  { name: "Olive", hex: "#606C38" },
-  { name: "Terracotta", hex: "#BC6C25" },
+// Únicos colores no permitidos: están reservados.
+const reservados = [
+  { name: "Blanco", hex: "#FFFFFF" },
+  { name: "Rojo", hex: "#B3261E" },
 ];
 ---
 
@@ -19,26 +16,10 @@ const palette = [
     </p>
 
     <p class="text-gray-600 mb-10 italic max-w-lg mx-auto text-sm md:text-base leading-relaxed">
-      Queremos que nuestras fotos reflejen la armonía de este día. 
-      Les invitamos a vestir con nuestra paleta de colores inspirada en la naturaleza.
+      Pueden vestir del color que más les guste.
+      Solo les pedimos evitar los dos colores reservados para este día.
     </p>
 
-    <!-- Paleta de colores -->
-    <div class="flex flex-wrap justify-center gap-3 md:gap-5 mb-14" data-animate="scale-in">
-      {palette.map((color, i) => (
-        <div class="flex flex-col items-center group" style={`animation-delay: ${i * 100}ms`}>
-          <div
-            class="w-14 h-14 md:w-18 md:h-18 rounded-full shadow-md border-[3px] border-white group-hover:scale-110 group-hover:shadow-lg transition-all duration-300"
-            style={`background-color: ${color.hex}`}
-          />
-          <span class="mt-2 text-[10px] md:text-xs uppercase tracking-tight text-gray-500 font-serif-elegant">
-            {color.name}
-          </span>
-        </div>
-      ))}
-    </div>
-
-    <!-- Cards de sugerencias -->
     <div class="grid md:grid-cols-2 gap-6 text-left">
       <div class="bg-white/70 backdrop-blur-sm p-6 rounded-2xl border border-wedding-sage/15 shadow-sm" data-animate="fade-left">
         <h3 class="font-serif-elegant text-wedding-dark-green mb-4 flex items-center text-base md:text-lg">
@@ -50,11 +31,11 @@ const palette = [
         <ul class="space-y-2 text-gray-600 text-sm">
           <li class="flex items-start gap-2">
             <span class="text-wedding-sage mt-0.5">•</span>
-            Trajes en tonos claros o tierra para caballeros.
+            Traje o atuendo formal para caballeros.
           </li>
           <li class="flex items-start gap-2">
             <span class="text-wedding-sage mt-0.5">•</span>
-            Vestidos midi o largos en tonos pasteles o mates.
+            Vestido midi o largo para damas.
           </li>
           <li class="flex items-start gap-2">
             <span class="text-wedding-sage mt-0.5">•</span>
@@ -68,22 +49,22 @@ const palette = [
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
-          Restricciones
+          Colores reservados
         </h3>
-        <ul class="space-y-2 text-red-900/70 text-sm">
-          <li class="flex items-start gap-2">
-            <span class="text-red-300 mt-0.5">•</span>
-            Evitar color <strong>blanco</strong> (exclusivo de la novia).
-          </li>
-          <li class="flex items-start gap-2">
-            <span class="text-red-300 mt-0.5">•</span>
-            Evitar rojos intensos o colores llamativos.
-          </li>
-          <li class="flex items-start gap-2">
-            <span class="text-red-300 mt-0.5">•</span>
-            Evitar neón o estampados muy cargados.
-          </li>
-        </ul>
+        <div class="flex gap-5 mb-4">
+          {reservados.map((color) => (
+            <div class="flex flex-col items-center">
+              <div class="relative w-12 h-12 rounded-full shadow-md border-[3px] border-white ring-1 ring-red-100 overflow-hidden" style={`background-color: ${color.hex}`}>
+                <span class="absolute left-1/2 top-1/2 w-[140%] h-[2px] bg-red-400/80 -translate-x-1/2 -translate-y-1/2 -rotate-45"></span>
+              </div>
+              <span class="mt-2 text-[10px] md:text-xs uppercase tracking-tight text-red-900/70 font-serif-elegant">{color.name}</span>
+            </div>
+          ))}
+        </div>
+        <p class="text-red-900/70 text-sm leading-relaxed">
+          Los colores <strong>blanco</strong> y <strong>rojo</strong> no están permitidos,
+          ya que están reservados. ¡Gracias por su comprensión!
+        </p>
       </div>
     </div>
   </div>
