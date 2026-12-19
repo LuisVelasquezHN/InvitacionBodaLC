@@ -10,7 +10,8 @@
     "build": "astro build && node scripts/fix-runtime.mjs",
     "preview": "astro preview",
     "astro": "astro",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "images": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^8.2.11",

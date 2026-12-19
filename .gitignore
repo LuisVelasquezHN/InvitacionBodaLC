@@ -430,3 +430,6 @@ FodyWeavers.xsd
 
 # Vercel
 .vercel
+
+# Fotos originales en alta (pesan demasiado para el repo y el deploy)
+originales/

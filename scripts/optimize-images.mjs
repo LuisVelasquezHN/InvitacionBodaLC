@@ -1,85 +1,45 @@
+// Convierte las fotos de originales/ (jpg, png, webp...) a WebP para la web:
+//   public/images/optimos/<nombre>.webp         (escritorio)
+//   public/images/optimos/<nombre>-mobile.webp  (celular)
+// Uso: deja las fotos nuevas en originales/ y ejecuta `npm run images`.
+// Los originales no se modifican. Las que ya estén convertidas se omiten;
+// usa `npm run images -- --force` para rehacerlas.
 import sharp from 'sharp';
-import { readdir, stat } from 'node:fs/promises';
-import { join, basename, extname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, stat } from 'node:fs/promises';
+import { join, parse } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const OPTIMOS_DIR = new URL('../public/images/optimos/', import.meta.url).pathname;
+const SOURCE_DIR = fileURLToPath(new URL('../originales/', import.meta.url));
+const OUTPUT_DIR = fileURLToPath(new URL('../public/images/optimos/', import.meta.url));
 
-const DESKTOP_MAX_WIDTH = 1200;
-const DESKTOP_QUALITY = 78;
-const MOBILE_MAX_WIDTH = 640;
-const MOBILE_QUALITY = 75;
+const VARIANTS = [
+  { suffix: '', width: 1200, quality: 78 },
+  { suffix: '-mobile', width: 828, quality: 72 },
+];
 
-function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(2)} MB`;
-}
+const force = process.argv.includes('--force');
+const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
 
-async function optimizeImages() {
-  const files = await readdir(OPTIMOS_DIR);
-  const webpFiles = files.filter(
-    (f) => extname(f).toLowerCase() === '.webp' && !f.includes('-mobile')
-  );
+await mkdir(OUTPUT_DIR, { recursive: true });
+const files = (await readdir(SOURCE_DIR)).filter((f) => /\.(jpe?g|png|webp|avif|tiff?)$/i.test(f));
 
-  console.log(`Found ${webpFiles.length} .webp files to optimize\n`);
-
-  let totalOriginal = 0;
-  let totalDesktop = 0;
-  let totalMobile = 0;
-
-  for (const file of webpFiles) {
-    const filePath = join(OPTIMOS_DIR, file);
-    const originalStats = await stat(filePath);
-    const originalSize = originalStats.size;
-    totalOriginal += originalSize;
-
-    const nameWithoutExt = basename(file, '.webp');
-
-    // Read original buffer
-    const inputBuffer = await sharp(filePath).toBuffer();
-
-    // Desktop version: max 1200px wide, quality 78
-    const desktopBuffer = await sharp(inputBuffer)
-      .resize({ width: DESKTOP_MAX_WIDTH, withoutEnlargement: true })
-      .webp({ quality: DESKTOP_QUALITY })
-      .toBuffer();
-
-    // Write desktop version (overwrite original)
-    await sharp(desktopBuffer).toFile(filePath);
-    const desktopSize = desktopBuffer.length;
-    totalDesktop += desktopSize;
-
-    // Mobile version: max 640px wide, quality 75
-    const mobilePath = join(OPTIMOS_DIR, `${nameWithoutExt}-mobile.webp`);
-    const mobileBuffer = await sharp(inputBuffer)
-      .resize({ width: MOBILE_MAX_WIDTH, withoutEnlargement: true })
-      .webp({ quality: MOBILE_QUALITY })
-      .toBuffer();
-
-    await sharp(mobileBuffer).toFile(mobilePath);
-    const mobileSize = mobileBuffer.length;
-    totalMobile += mobileSize;
-
-    const desktopReduction = ((1 - desktopSize / originalSize) * 100).toFixed(1);
-    const mobileReduction = ((1 - mobileSize / originalSize) * 100).toFixed(1);
-
-    console.log(`📷 ${file}`);
-    console.log(`   Original:  ${formatBytes(originalSize)}`);
-    console.log(`   Desktop:   ${formatBytes(desktopSize)} (-${desktopReduction}%)`);
-    console.log(`   Mobile:    ${formatBytes(mobileSize)} (-${mobileReduction}%)`);
-    console.log('');
+for (const file of files) {
+  const source = join(SOURCE_DIR, file);
+  const sizes = [];
+  for (const { suffix, width, quality } of VARIANTS) {
+    const output = join(OUTPUT_DIR, `${parse(file).name}${suffix}.webp`);
+    if (existsSync(output) && !force) continue;
+    const { size } = await sharp(source)
+      .rotate() // respeta la orientación EXIF
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality, effort: 6 })
+      .toFile(output);
+    sizes.push(`${width}px ${kb(size)}`);
   }
-
-  console.log('━'.repeat(50));
-  console.log(`\n📊 Summary:`);
-  console.log(`   Total original:  ${formatBytes(totalOriginal)}`);
-  console.log(`   Total desktop:   ${formatBytes(totalDesktop)} (-${((1 - totalDesktop / totalOriginal) * 100).toFixed(1)}%)`);
-  console.log(`   Total mobile:    ${formatBytes(totalMobile)} (-${((1 - totalMobile / totalOriginal) * 100).toFixed(1)}%)`);
-  console.log(`\n✅ Done! Optimized ${webpFiles.length} images.`);
+  console.log(
+    sizes.length
+      ? `✓ ${file} (${kb((await stat(source)).size)}) → ${sizes.join(' · ')}`
+      : `– ${file}: ya convertida`
+  );
 }
-
-optimizeImages().catch((err) => {
-  console.error('Error optimizing images:', err);
-  process.exit(1);
-});
