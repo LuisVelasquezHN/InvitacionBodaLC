@@ -1,6 +1,6 @@
 BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//Boda C&L//ES
+PRODID:-//Boda L&C//ES
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
@@ -8,13 +8,13 @@ UID:boda-cesia-luis-20270220@invitacion
 DTSTAMP:20260101T000000Z
 DTSTART:20270220T220000Z
 DTEND:20270221T050000Z
-SUMMARY:Boda Cesia & Luis
+SUMMARY:Boda Luis & Cesia
 LOCATION:Casa Venuat\, Valle de Ángeles\, Francisco Morazán\, Honduras
-DESCRIPTION:Celebración del enlace matrimonial de Cesia Mejía y Luis Velásquez
+DESCRIPTION:Celebración del enlace matrimonial de Luis Velásquez y Cesia Mejía
 BEGIN:VALARM
 TRIGGER:-P1D
 ACTION:DISPLAY
-DESCRIPTION:Boda Cesia & Luis
+DESCRIPTION:Boda Luis & Cesia
 END:VALARM
 END:VEVENT
 END:VCALENDAR

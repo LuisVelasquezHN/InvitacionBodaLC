@@ -12,7 +12,7 @@ if (!(await verifyAdmin(Astro.request))) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin · Boda C&L</title>
+  <title>Admin · Boda L&C</title>
   <script is:inline src="https://cdn.tailwindcss.com"></script>
   <script is:inline src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -37,7 +37,7 @@ if (!(await verifyAdmin(Astro.request))) {
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-brand-800 text-white transform -translate-x-full lg:translate-x-0 lg:static lg:inset-0 transition-transform duration-300 flex flex-col">
       <!-- Brand -->
       <div class="flex items-center gap-3 px-5 py-5 border-b border-white/10">
-        <div class="w-9 h-9 rounded-lg bg-gold-400 flex items-center justify-center text-brand-900 font-bold text-sm shadow-lg shadow-gold-400/20">C&L</div>
+        <div class="w-9 h-9 rounded-lg bg-gold-400 flex items-center justify-center text-brand-900 font-bold text-sm shadow-lg shadow-gold-400/20">L&C</div>
         <div>
           <p class="font-semibold text-sm leading-tight">Boda Admin</p>
           <p class="text-[11px] text-white/40">Panel de gestión</p>
@@ -339,7 +339,8 @@ if (!(await verifyAdmin(Astro.request))) {
       const b = e.target.closest("[data-act]");
       if (!b) return;
       const { act, slug: s, name: n, active: a } = b.dataset;
-      if (act === "copy") copy(s, b);
+      if (act === "copy") copyMessage(s, b);
+      else if (act === "copylink") copyLink(s);
       else if (act === "edit") editModal(s);
       else if (act === "reactivate") editModal(s, true);
       else if (act === "reset") reset(s);
@@ -485,7 +486,7 @@ if (!(await verifyAdmin(Astro.request))) {
             </td>
             <td class="px-4 py-3">
               <div class="flex items-center gap-0.5">
-                <button data-act="copy" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Copiar"><i data-lucide="link" class="w-3.5 h-3.5"></i></button>
+                <button data-act="copy" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Copiar mensaje con el link"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></button>
                 ${isExpired(g)?`<button data-act="reactivate" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-amber-50 text-amber-500 hover:text-amber-600 transition" title="Reactivar (nueva fecha)"><i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i></button>`:''}
                 ${g.confirmado?`<button data-act="reset" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Resetear"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>`:''}
                 <button data-act="edit" data-slug="${g.slug}" class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
@@ -509,8 +510,9 @@ if (!(await verifyAdmin(Astro.request))) {
           </div>
           ${isExpired(g)?'<span class="text-[10px] text-gray-400 shrink-0">⌛ Vencida</span>':''}
           ${g.confirmado?(g.cantidadConfirmada>0?'<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-red-400 shrink-0"></span>'):(isExpired(g)?'<span class="w-2 h-2 rounded-full bg-gray-300 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>')}
+          <button data-act="copylink" data-slug="${g.slug}" class="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-400 hover:text-gray-600 transition" title="Copiar solo el link" aria-label="Copiar solo el link"><i data-lucide="link" class="w-3 h-3"></i></button>
           <button data-act="copy" data-slug="${g.slug}" class="shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-brand-700 hover:bg-brand-600 text-white rounded-lg transition">
-            <i data-lucide="copy" class="w-3 h-3"></i>Copiar
+            <i data-lucide="copy" class="w-3 h-3"></i>Copiar mensaje
           </button>
         </div>
       `).join("");
@@ -518,7 +520,49 @@ if (!(await verifyAdmin(Astro.request))) {
     }
 
     // === ACTIONS ===
-    function copy(s, btn) { navigator.clipboard.writeText(`${location.origin}/invitacion/${s}`).then(()=>{ notify("Link copiado","success"); if(btn&&btn.textContent.includes("Copiar")){ btn.innerHTML='<i data-lucide="check" class="w-3 h-3"></i>OK'; btn.classList.replace("bg-brand-700","bg-emerald-500"); setTimeout(()=>{ btn.innerHTML='<i data-lucide="copy" class="w-3 h-3"></i>Copiar'; btn.classList.replace("bg-emerald-500","bg-brand-700"); lucide.createIcons(); },1500); lucide.createIcons(); } }); }
+    function inviteUrl(s) { return `${location.origin}/invitacion/${s}`; }
+
+    // Mensaje que se copia para enviar a cada invitado (edita el texto aquí).
+    function inviteMessage(g) {
+      const nombre = new Intl.ListFormat("es", { type: "conjunction" }).format(g.personas);
+      const d = deadlineOf(g);
+      const plazo = d
+        ? `a más tardar el ${new Date(d + "T12:00:00Z").toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "UTC" })}`
+        : "lo antes posible";
+      return [
+        `¡Hola, ${nombre}! 🤍`,
+        "Con mucha ilusión queremos compartir con ustedes una noticia muy especial: ¡nos casamos! 💍",
+        "Nos encantaría que nos acompañaran a celebrar este día tan importante para nosotros.",
+        "Hemos preparado una invitación especial con todos los detalles de nuestra boda. Pueden verla aquí:",
+        `🔗 ${inviteUrl(g.slug)}`,
+        `Solicitamos su apoyo confirmando su asistencia ${plazo}, en la sección de confirmación que encontrarás en la invitación. Su confirmación es muy importante para ayudarnos con la organización.`,
+        "¡Esperamos celebrar este momento tan especial con ustedes!",
+        "Con amor,\nLuis y Cesia 🤍",
+      ].join("\n\n");
+    }
+
+    async function toClipboard(text) {
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch { notify("No se pudo copiar. Inténtalo de nuevo.", "error"); return false; }
+    }
+
+    async function copyLink(s) { if (await toClipboard(inviteUrl(s))) notify("Link copiado", "success"); }
+
+    async function copyMessage(s, btn) {
+      const g = guests.find(x => x.slug === s);
+      if (!g || !(await toClipboard(inviteMessage(g)))) return;
+      if (isExpired(g)) notify("Mensaje copiado, pero esta invitación está vencida", "error");
+      else notify(`Mensaje para ${displayName(g)} copiado`, "success");
+      if (!btn?.textContent.includes("Copiar")) return;
+      btn.innerHTML = '<i data-lucide="check" class="w-3 h-3"></i>Copiado';
+      btn.classList.replace("bg-brand-700", "bg-emerald-500");
+      lucide.createIcons();
+      setTimeout(() => {
+        btn.innerHTML = '<i data-lucide="copy" class="w-3 h-3"></i>Copiar mensaje';
+        btn.classList.replace("bg-emerald-500", "bg-brand-700");
+        lucide.createIcons();
+      }, 1500);
+    }
     function copyAll() { const t = guests.filter(g=>g.activo).map(g=>`${displayName(g)}: ${location.origin}/invitacion/${g.slug}`).join("\n"); navigator.clipboard.writeText(t).then(()=>notify(`${guests.filter(g=>g.activo).length} links copiados`,"success")); }
 
     function addModal() { $("#modal-title").textContent="Nueva invitación"; $("#f-edit").value=""; $("#f-p1").value=""; $("#f-p2").value=""; $("#f-slug").value=""; $("#f-deadline").value=""; deadlineHint(); $$('input[name="categoria"]').forEach(r=>r.checked=r.value==="ambos"); $("#modal").classList.add("open"); setTimeout(()=>$("#f-p1").focus(),200); lucide.createIcons(); }

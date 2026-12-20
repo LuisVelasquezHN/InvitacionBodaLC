@@ -1,14 +1,14 @@
 // Datos del evento para "Guardar en calendario".
 // 20 feb 2027, 4:00 PM – 11:00 PM hora de Honduras (UTC-6) = 22:00Z – 05:00Z.
 export const evento = {
-  titulo: "Boda Cesia & Luis",
+  titulo: "Boda Luis & Cesia",
   inicioUTC: "20270220T220000Z",
   finUTC: "20270221T050000Z",
   lugar: "Casa Venuat, Valle de Ángeles, Francisco Morazán, Honduras",
-  descripcion: "Celebración del enlace matrimonial de Cesia Mejía y Luis Velásquez",
+  descripcion: "Celebración del enlace matrimonial de Luis Velásquez y Cesia Mejía",
 };
 
-export const ICS_PATH = "/boda-cesia-luis.ics";
+export const ICS_PATH = "/boda-luis-cesia.ics";
 
 export const googleCalendarUrl =
   "https://calendar.google.com/calendar/render?action=TEMPLATE" +
@@ -24,7 +24,7 @@ export function icsContent(): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Boda C&L//ES",
+    "PRODID:-//Boda L&C//ES",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
