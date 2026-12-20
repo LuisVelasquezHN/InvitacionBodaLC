@@ -12,6 +12,19 @@ function sanitizeUpdates(updates: Record<string, unknown>) {
   return clean;
 }
 
+/** Rutas propias del sitio: un slug igual taparía el link corto (/slug). */
+const RESERVED_SLUGS = new Set(["admin", "api", "images", "index", "invitacion", "save-the-date", "404"]);
+
+const cleanSlug = (slug: unknown) => String(slug ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+
+const invalidSlugResponse = () =>
+  new Response(JSON.stringify({ error: "Ese slug no se puede usar. Elige otro." }), {
+    status: 400,
+    headers: { "Content-Type": "application/json" },
+  });
+
+const isUsableSlug = (slug: string) => !!slug && !RESERVED_SLUGS.has(slug);
+
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
@@ -47,8 +60,10 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
+    if (!isUsableSlug(cleanSlug(slug))) return invalidSlugResponse();
+
     const result = await createGuest({
-      slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+      slug: cleanSlug(slug),
       personas: personas.filter((p: string) => p.trim()).map((p: string) => p.trim()),
       categoria: categoria || "ambos",
       confirmado: false,
@@ -95,7 +110,8 @@ export const PUT: APIRoute = async ({ request }) => {
 
     // Si se cambió el slug, renombrar primero
     if (newSlug && newSlug !== slug) {
-      const renameResult = await renameGuestSlug(slug, newSlug.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+      if (!isUsableSlug(cleanSlug(newSlug))) return invalidSlugResponse();
+      const renameResult = await renameGuestSlug(slug, cleanSlug(newSlug));
       if (!renameResult.success) {
         return new Response(
           JSON.stringify({ error: renameResult.error }),
@@ -103,7 +119,7 @@ export const PUT: APIRoute = async ({ request }) => {
         );
       }
       // Actualizar con el nuevo slug
-      const result = await updateGuest(newSlug.toLowerCase().replace(/[^a-z0-9-]/g, ""), updates);
+      const result = await updateGuest(cleanSlug(newSlug), updates);
       if (!result.success) {
         return new Response(
           JSON.stringify({ error: result.error }),

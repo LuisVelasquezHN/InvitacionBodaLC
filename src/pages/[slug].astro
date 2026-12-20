@@ -1,0 +1,13 @@
+---
+// Link corto: /ana muestra lo mismo que /invitacion/ana sin cambiar la dirección.
+import { getGuest } from "../lib/db";
+
+export const prerender = false;
+
+const slug = (Astro.params.slug ?? "").toLowerCase();
+if (!/^[a-z0-9-]+$/.test(slug) || !(await getGuest(slug))) {
+  return new Response(null, { status: 404 });
+}
+
+return Astro.rewrite(`/invitacion/${slug}`);
+---

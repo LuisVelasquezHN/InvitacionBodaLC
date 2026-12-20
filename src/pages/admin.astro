@@ -230,7 +230,7 @@ if (!(await verifyAdmin(Astro.request))) {
         <div>
           <label class="block text-xs font-medium text-gray-500 mb-1.5">Slug (URL)</label>
           <div class="flex items-center border border-gray-200 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-brand-200 focus-within:border-brand-400 transition">
-            <span class="px-3 py-2.5 text-xs text-gray-400 bg-gray-50 border-r border-gray-200 whitespace-nowrap">/invitacion/</span>
+            <span class="px-3 py-2.5 text-xs text-gray-400 bg-gray-50 border-r border-gray-200 whitespace-nowrap">/</span>
             <input type="text" id="f-slug" required class="flex-1 px-3 py-2.5 text-sm border-0 focus:outline-none focus:ring-0" placeholder="nombre-apellido" />
           </div>
         </div>
@@ -506,7 +506,7 @@ if (!(await verifyAdmin(Astro.request))) {
           <div class="w-7 h-7 rounded-full bg-gold-100 flex items-center justify-center text-[11px] font-semibold text-gold-700 shrink-0">${g.personas[0].charAt(0)}</div>
           <div class="flex-1 min-w-0">
             <p class="text-sm font-medium truncate">${displayName(g)}</p>
-            <p class="text-[11px] text-gray-400 font-mono truncate">${location.origin}/invitacion/${g.slug}</p>
+            <p class="text-[11px] text-gray-400 font-mono truncate">${inviteUrl(g.slug)}</p>
           </div>
           ${isExpired(g)?'<span class="text-[10px] text-gray-400 shrink-0">⌛ Vencida</span>':''}
           ${g.confirmado?(g.cantidadConfirmada>0?'<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-red-400 shrink-0"></span>'):(isExpired(g)?'<span class="w-2 h-2 rounded-full bg-gray-300 shrink-0"></span>':'<span class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>')}
@@ -520,23 +520,28 @@ if (!(await verifyAdmin(Astro.request))) {
     }
 
     // === ACTIONS ===
-    function inviteUrl(s) { return `${location.origin}/invitacion/${s}`; }
+    function inviteUrl(s) { return `${location.origin}/${s}`; }
 
     // Mensaje que se copia para enviar a cada invitado (edita el texto aquí).
+    // Con una persona se trata de "vos"; con dos, de "ustedes".
     function inviteMessage(g) {
-      const nombre = new Intl.ListFormat("es", { type: "conjunction" }).format(g.personas);
+      const nombres = g.personas.map(p => p.trim().replace(/\s+/g, " ")).filter(Boolean);
+      const nombre = new Intl.ListFormat("es", { type: "conjunction" }).format(nombres);
+      const t = nombres.length > 1
+        ? { con: "ustedes", acompanar: "acompañaran", poder: "Pueden", su: "su", Su: "Su", encontrar: "encontrarán" }
+        : { con: "vos", acompanar: "acompañaras", poder: "Podés", su: "tu", Su: "Tu", encontrar: "encontrarás" };
       const d = deadlineOf(g);
       const plazo = d
         ? `a más tardar el ${new Date(d + "T12:00:00Z").toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "UTC" })}`
         : "lo antes posible";
       return [
         `¡Hola, ${nombre}! 🤍`,
-        "Con mucha ilusión queremos compartir con ustedes una noticia muy especial: ¡nos casamos! 💍",
-        "Nos encantaría que nos acompañaran a celebrar este día tan importante para nosotros.",
-        "Hemos preparado una invitación especial con todos los detalles de nuestra boda. Pueden verla aquí:",
+        `Con mucha ilusión queremos compartir con ${t.con} una noticia muy especial: ¡nos casamos! 💍`,
+        `Nos encantaría que nos ${t.acompanar} a celebrar este día tan importante para nosotros.`,
+        `Hemos preparado una invitación especial con todos los detalles de nuestra boda. ${t.poder} verla aquí:`,
         `🔗 ${inviteUrl(g.slug)}`,
-        `Solicitamos su apoyo confirmando su asistencia ${plazo}, en la sección de confirmación que encontrarás en la invitación. Su confirmación es muy importante para ayudarnos con la organización.`,
-        "¡Esperamos celebrar este momento tan especial con ustedes!",
+        `Solicitamos ${t.su} apoyo confirmando ${t.su} asistencia ${plazo}, en la sección de confirmación que ${t.encontrar} en la invitación. ${t.Su} confirmación es muy importante para ayudarnos con la organización.`,
+        `¡Esperamos celebrar este momento tan especial con ${t.con}!`,
         "Con amor,\nLuis y Cesia 🤍",
       ].join("\n\n");
     }
@@ -563,7 +568,7 @@ if (!(await verifyAdmin(Astro.request))) {
         lucide.createIcons();
       }, 1500);
     }
-    function copyAll() { const t = guests.filter(g=>g.activo).map(g=>`${displayName(g)}: ${location.origin}/invitacion/${g.slug}`).join("\n"); navigator.clipboard.writeText(t).then(()=>notify(`${guests.filter(g=>g.activo).length} links copiados`,"success")); }
+    function copyAll() { const t = guests.filter(g=>g.activo).map(g=>`${displayName(g)}: ${inviteUrl(g.slug)}`).join("\n"); navigator.clipboard.writeText(t).then(()=>notify(`${guests.filter(g=>g.activo).length} links copiados`,"success")); }
 
     function addModal() { $("#modal-title").textContent="Nueva invitación"; $("#f-edit").value=""; $("#f-p1").value=""; $("#f-p2").value=""; $("#f-slug").value=""; $("#f-deadline").value=""; deadlineHint(); $$('input[name="categoria"]').forEach(r=>r.checked=r.value==="ambos"); $("#modal").classList.add("open"); setTimeout(()=>$("#f-p1").focus(),200); lucide.createIcons(); }
     function deadlineHint() { $("#f-deadline-hint").textContent = settings.fechaLimite ? `Vacío = usa la fecha general (${fmtDate(settings.fechaLimite)}). Pon una fecha posterior para reactivar solo esta invitación.` : "Vacío = sin fecha límite (no hay fecha general)."; }
